@@ -103,7 +103,7 @@ class SicarModel:
 from tkinter import ttk, messagebox
 from src.models.sicar_model import SicarModel
 
-class MainWindow:
+class VentasWindow:
     def __init__(self, root):
         self.root = root
         self.root.title("Sistema Sicar")
@@ -175,12 +175,12 @@ class MainWindow:
 
     # 4. ARCHIVO MAIN
     crear_archivo(f"{base_dir}/main.py", '''import tkinter as tk
-from src.views.main_window import MainWindow
+from src.views.ventas_calculo.ventas_window import VentasWindow
 
 def main():
     try:
         root = tk.Tk()
-        app = MainWindow(root)
+        app = VentasWindow(root)
         root.mainloop()
     except Exception as e:
         print(f"Error: {e}")

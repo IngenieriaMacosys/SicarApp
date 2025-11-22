@@ -8,7 +8,7 @@ from src.views.components import (
     CalculationsFrame, ButtonsFrame
 )
 
-class MainWindow:
+class VentasWindow:
     def __init__(self, root):
         self.root = root
         self.root.title("Sistema Sicar - Búsqueda por Ticket")
