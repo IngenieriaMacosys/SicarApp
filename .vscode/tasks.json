@@ -1,0 +1,25 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Compilar UI a Python",
+            "type": "shell",
+            "command": "pyside6-uic",
+            "args": [
+                "${file}",
+                "-o", 
+                "${fileDirname}/${fileBasenameNoExtension}.py"
+            ],
+            "group": "build",
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "shared",
+                "showReuseMessage": true,
+                "clear": false
+            },
+            "problemMatcher": []
+        }
+    ]
+}

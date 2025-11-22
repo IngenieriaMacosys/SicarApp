@@ -1,3 +1,5 @@
+import json
+import os
 import re
 from decimal import Decimal, ROUND_HALF_UP
 from datetime import datetime
@@ -10,9 +12,32 @@ class SicarController:
             'ticket_actual': None,
             'datos_modificados': False,
             'cargando_datos': False,
-            'porcentaje_iva': Decimal('0.16')  # 16% por defecto
+            'porcentaje_iva': Decimal('0.08')  # 8% por defecto
         }
     
+    def actualizar_porcentaje_iva(self, porcentaje_iva):
+        """Actualiza el porcentaje de IVA - CORREGIDO SIN DUPLICACIÓN"""
+        try:
+            # ✅ CORRECCIÓN: El valor ya viene como número (8, 16, 0), no como string con %
+            # Solo necesitamos convertirlo a decimal y dividir entre 100
+            porcentaje_decimal = Decimal(str(porcentaje_iva)) / Decimal('100')
+        
+            # DEBUG: Verificar la conversión
+            print(f"🔢 Conversión IVA: {porcentaje_iva} -> {porcentaje_decimal} ({porcentaje_decimal * 100}%)")
+        
+            # Actualizar usando el método existente
+            self.set_porcentaje_iva(porcentaje_decimal)
+        
+            # VERIFICACIÓN: Confirmar que se actualizó
+            iva_verificado = self.get_porcentaje_iva()
+            print(f"✅ IVA actualizado en controller: {iva_verificado} ({iva_verificado * 100}%)")
+        
+            return True
+        
+        except Exception as e:
+            print(f"❌ Error actualizando IVA: {e}")
+            return False
+
     def set_porcentaje_iva(self, porcentaje: Decimal):
         """Establece el porcentaje de IVA (0.08 para 8%, 0.16 para 16%)"""
         self.estado['porcentaje_iva'] = porcentaje
@@ -246,30 +271,43 @@ class SicarController:
         return productos_formateados
     
     def calcular_finanzas(self, datos_tabla: List[List]) -> Dict[str, Any]:
-        """Calcula todos los valores financieros basados en los datos de la tabla"""
+        """Calcula todos los valores financieros - CON DEBUG MEJORADO"""
         try:
             subtotal = Decimal('0.00')
             total_costo = Decimal('0.00')
-            
+        
+            # DEBUG: Mostrar el IVA que se está usando
+            iva_actual = self.estado['porcentaje_iva']
+            print(f"🧮 Calculando con IVA: {iva_actual} ({iva_actual * 100}%)")
+        
             for fila in datos_tabla:
                 # Calcular subtotal (Precio Venta)
                 if fila[2]:  # Precio Venta
                     precio_venta = self._parsear_moneda(fila[2])
                     if precio_venta is not None:
                         subtotal += precio_venta
-                
+            
                 # Calcular costo total (Precio Adquisición)
                 if fila[3]:  # Precio Adquisición
                     precio_costo = self._parsear_moneda(fila[3])
                     if precio_costo is not None:
                         total_costo += precio_costo
-            
-            # Calcular valores financieros CON EL IVA SELECCIONADO
-            iva = subtotal * self.estado['porcentaje_iva']
+        
+            # DEBUG: Mostrar subtotal antes de aplicar IVA
+            print(f"📊 Subtotal antes de IVA: ${subtotal}")
+        
+            # Calcular valores financieros CON EL IVA ACTUAL
+            iva = subtotal * iva_actual
             total = subtotal + iva
             utilidad = subtotal - total_costo
             margen = (utilidad / subtotal * Decimal('100')).quantize(Decimal('0.01'), ROUND_HALF_UP) if subtotal > 0 else Decimal('0.00')
-            
+        
+            # DEBUG: Mostrar resultados
+            print(f"📈 Resultados cálculo:")
+            print(f"   • Subtotal: ${subtotal}")
+            print(f"   • IVA ({iva_actual * 100}%): ${iva}")
+            print(f"   • Total: ${total}")
+        
             return {
                 'subtotal': self._formatear_moneda(subtotal),
                 'iva': self._formatear_moneda(iva),
@@ -286,11 +324,11 @@ class SicarController:
                     'porcentaje_iva': float(self.estado['porcentaje_iva'])
                 }
             }
-            
+        
         except Exception as e:
-            print(f"Error en cálculos financieros: {e}")
+            print(f"❌ Error en cálculos financieros: {e}")
             return self._get_valores_financieros_por_defecto()
-    
+
     def _parsear_moneda(self, valor_moneda: str) -> Optional[Decimal]:
         """Convierte un string de moneda a Decimal"""
         if not valor_moneda:
@@ -415,3 +453,65 @@ class SicarController:
     def get_opciones_forma_pago(self) -> List[str]:
         """Retorna las opciones de forma de pago disponibles"""
         return ['', 'Efectivo', 'Transferencia', 'Tarjeta debito', 'Tarjeta de credito']
+    
+    def guardar_venta(self, datos_venta):
+        """Guarda todos los datos de una venta en la base de datos destino"""
+        try:
+            print(f"💾 Iniciando guardado de venta para ticket: {datos_venta.get('ticket')}")
+        
+            # Validar datos antes de guardar
+            datos_formulario = datos_venta.get('formulario', {})
+            datos_tabla = datos_venta.get('productos', [])
+        
+            validacion = self.validar_datos_guardado(datos_formulario, datos_tabla)
+            if not validacion['valido']:
+                return {
+                    'exito': False, 
+                    'error': 'Datos inválidos: ' + ', '.join(validacion['errores'])
+                }
+        
+            # Preparar datos para guardar (usar tu método existente)
+            datos_completos = self.preparar_datos_guardado(datos_formulario, datos_tabla, datos_venta.get('calculos', {}))
+        
+            # Llamar al modelo para guardar (usar tu método existente)
+            resultado = self.model.guardar_datos_ticket(datos_completos)
+        
+            if resultado:
+                print(f"✅ Venta guardada exitosamente en BD destino")
+                self.estado['datos_modificados'] = False
+                return {'exito': True, 'mensaje': 'Datos guardados exitosamente'}
+            else:
+                return {'exito': False, 'error': 'Error al guardar en base de datos'}
+        
+        except Exception as e:
+            print(f"❌ Error en guardar_venta: {e}")
+            return {'exito': False, 'error': str(e)}
+
+    def obtener_proveedores(self):
+        """Obtiene la lista de proveedores desde el archivo JSON"""
+        try:
+            # Ruta al archivo de proveedores
+            ruta_proveedores = os.path.join('data', 'proveedores.json')
+        
+            if not os.path.exists(ruta_proveedores):
+                self.log_warning(f"Archivo de proveedores no encontrado: {ruta_proveedores}")
+                return ['Proveedor A', 'Proveedor B']  # Proveedores por defecto
+        
+            with open(ruta_proveedores, 'r', encoding='utf-8') as archivo:
+                datos = json.load(archivo)
+            
+            # Extraer nombres de proveedores
+            proveedores = []
+            if isinstance(datos, list):
+                for proveedor in datos:
+                    if isinstance(proveedor, dict) and 'nombre' in proveedor:
+                        proveedores.append(proveedor['nombre'])
+                    elif isinstance(proveedor, str):
+                        proveedores.append(proveedor)
+        
+            self.log_info(f"📋 {len(proveedores)} proveedores cargados desde archivo")
+            return proveedores
+        
+        except Exception as e:
+            self.log_error(f"Error cargando proveedores: {e}")
+            return ['Proveedor A', 'Proveedor B']  # Fallback

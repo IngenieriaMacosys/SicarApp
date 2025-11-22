@@ -7,6 +7,19 @@ class SicarModel:
         self.db = Database()
         self.dest_db = DestinationDatabase()
         self.proveedores_manager = ProveedoresManager()
+        self.porcentaje_iva = 8.0  # ✅ Valor por defecto
+    
+    def log_info(self, mensaje):
+        """Método de logging para información"""
+        print(f"ℹ️  [SicarModel] {mensaje}")
+    
+    def log_warning(self, mensaje):
+        """Método de logging para advertencias"""
+        print(f"⚠️  [SicarModel] {mensaje}")
+    
+    def log_error(self, mensaje):
+        """Método de logging para errores"""
+        print(f"❌ [SicarModel] {mensaje}")
     
     # ===== MÉTODOS DE CONSULTA (BASE DE DATOS ORIGEN) =====
     
@@ -89,20 +102,6 @@ class SicarModel:
         """Guarda un proveedor en el archivo JSON"""
         return self.proveedores_manager.agregar_proveedor(nombre_proveedor)
     
-    def procesar_proveedores_desde_datos(self, datos_tabla):
-        """Procesa y guarda proveedores desde los datos de la tabla - CORREGIDO"""
-        proveedores_unicos = set()
-        
-        for fila in datos_tabla:
-            if len(fila) > 4 and fila[4]:  # Índice 4 es la columna de proveedor
-                proveedor = fila[4].strip()
-                if proveedor:
-                    proveedores_unicos.add(proveedor)
-        
-        if proveedores_unicos:
-            # Usar el método correcto que SÍ existe en ProveedoresManager
-            return self.proveedores_manager.agregar_proveedores_lote(list(proveedores_unicos))
-        return 0
     
     # ===== MÉTODOS DE GUARDADO (BASE DE DATOS DESTINO) =====
     

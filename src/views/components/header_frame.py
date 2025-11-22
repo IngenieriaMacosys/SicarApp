@@ -12,14 +12,13 @@ class HeaderFrame:
         self.create_widgets()
     
     def create_widgets(self):
-        """Crea los widgets del frame de datos del ticket"""
+        """Crea los widgets del frame de datos del ticket - CORREGIDO"""
         self.frame = ttk.LabelFrame(self.parent, text="Datos del Ticket", padding="10")
-        self.frame.grid(row=1, column=0, columnspan=2, sticky='ew', padx=20, pady=5)
-        
+        self.frame.grid(row=1, column=0, sticky='ew', padx=20, pady=5)  # ✅ QUITAR columnspan=2
+    
         # Configurar grid para organizar los campos
         self.frame.columnconfigure(1, weight=1)
         self.frame.columnconfigure(3, weight=1)
-        
         # Fila 0: Cliente
         ttk.Label(self.frame, text="Cliente:", 
                  font=('Arial', 10, 'bold')).grid(row=0, column=0, sticky='w', padx=(0, 5), pady=5)
